@@ -81,7 +81,12 @@ func recordReturn(ctx context.Context, mdb *db.MongoDB, oid bson.ObjectID, input
 			if inp.Qty <= 0 {
 				return invalid("qty must be > 0")
 			}
-			requested[id] += inp.Qty
+			// Each entry settles its refund against the line's running total,
+			// so a line listed twice would be refunded as if once.
+			if _, listed := requested[id]; listed {
+				return invalid(fmt.Sprintf("ยา %s อยู่ในรายการคืนซ้ำ", si.DrugName))
+			}
+			requested[id] = inp.Qty
 			lines = append(lines, si)
 		}
 		for id, qty := range requested {
@@ -232,6 +237,9 @@ func Lines(ctx context.Context, mdb *db.MongoDB, saleID string) ([]models.SaleLi
 	out := make([]models.SaleLine, 0, len(r.Items))
 	for _, it := range r.Items {
 		l := Returnable(it, r.returnedOf(it.ID))
+		if r.Sale.Voided {
+			l.Returnable = 0 // Return refuses a voided sale (claimSale)
+		}
 		out = append(out, models.SaleLine{SaleItem: it, ReturnedQty: l.Returned, ReturnableQty: l.Returnable, UnlinkedQty: l.Unlinked})
 	}
 	return out, nil
