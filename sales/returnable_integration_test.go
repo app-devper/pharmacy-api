@@ -79,8 +79,8 @@ func TestALineOfADrugWithoutLotsCanBeReturned(t *testing.T) {
 	}
 }
 
-// Reading a voided Sale's lines is never refused: the read path reports,
-// the write paths decide.
+// Reading a voided Sale's lines is never refused, but nothing on it is
+// returnable (nor blamed on unlinked units): Return refuses a voided sale.
 func TestLinesOfAVoidedSaleStillReport(t *testing.T) {
 	s := newShop(t)
 	sale := s.sell("sale-1", 4)
@@ -91,10 +91,9 @@ func TestLinesOfAVoidedSaleStillReport(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Lines refused a voided sale: %v", err)
 	}
-	if len(lines) != 1 || lines[0].ReturnedQty != 0 {
-		t.Fatalf("voided sale lines %+v", lines)
+	if len(lines) != 1 || lines[0].ReturnedQty != 0 || lines[0].ReturnableQty != 0 || lines[0].UnlinkedQty != 0 {
+		t.Fatalf("voided sale lines: want one line, nothing returned or returnable, got %+v", lines)
 	}
-	t.Logf("observed voided line: returned=%d returnable=%d unlinked=%d", lines[0].ReturnedQty, lines[0].ReturnableQty, lines[0].UnlinkedQty)
 }
 
 // An unknown sale is not found (404), not an empty list; a malformed id is invalid.

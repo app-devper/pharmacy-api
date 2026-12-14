@@ -51,3 +51,20 @@ func TestReturnOfAMalformedSaleItemIdIsRefused(t *testing.T) {
 	})
 	wantKind(t, err, Invalid)
 }
+
+// One sale line listed twice in a Return would refund each entry as if the
+// other had not happened (both settle against the same running total), so
+// the request is refused whole and stock is untouched.
+func TestReturnListingOneSaleItemTwiceIsRefused(t *testing.T) {
+	s := newShop(t)
+	sale := s.sell("dup-sale", 4)
+	item := s.saleItemID(sale.ID)
+	_, _, err := Return(s.ctx, s.mdb, sale.ID, models.DrugReturnInput{
+		ClientRequestID: "dup-ret", Reason: "r",
+		Items: []models.ReturnItemInput{{SaleItemID: item, Qty: 1}, {SaleItemID: item, Qty: 1}},
+	})
+	wantKind(t, err, Invalid)
+	if drug, lot := s.stock(); drug != 6 || lot != 6 {
+		t.Fatalf("stock drug=%d lot=%d, want 6/6", drug, lot)
+	}
+}
